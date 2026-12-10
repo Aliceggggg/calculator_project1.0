@@ -15,8 +15,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.calculator_project.CalculatorApplication
 import com.example.calculator_project.domain.model.Dish
 import com.example.calculator_project.presentation.components.DishItem
-
-// ВАЖНО: Явно добавляем эти два импорта, если их не было!
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 
@@ -40,11 +40,22 @@ fun DishesScreen(
 
     var dishToDelete by remember { mutableStateOf<Dish?>(null) }
 
+    var showImportDialog by remember { mutableStateOf(false) }
+
+    var importJsonText by remember { mutableStateOf("") }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Блюда") },
                 actions = {
+                    IconButton(onClick = {
+                        importJsonText = ""
+                        showImportDialog = true
+                    }) {
+                        Icon(Icons.Default.Download, contentDescription = "Импорт")
+                    }
+
                     IconButton(onClick = { showFilterMenu = true }) {
                         Icon(Icons.Default.FilterList, contentDescription = "Фильтр")
                     }
@@ -59,29 +70,33 @@ fun DishesScreen(
                                 text = { Text("Нет ингредиентов") },
                                 onClick = { }
                             )
+                        } else {
+                            // ЗАГОЛОВОК МЕНЮ
+                            Text(
+                                text = "Исключить продукты:",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                            HorizontalDivider() // Визуальный разделитель
                         }
 
                         uiState.allIngredients.forEach { ingredient ->
                             val isExcluded = uiState.excludedIngredients.contains(ingredient)
-
                             DropdownMenuItem(
                                 text = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(
                                             checked = isExcluded,
-                                            onCheckedChange = {
-                                                viewModel.toggleExcludedIngredient(ingredient)
-                                            }
+                                            onCheckedChange = { viewModel.toggleExcludedIngredient(ingredient) }
                                         )
                                         Text(
-                                            text = "Без: $ingredient",
+                                            text = ingredient,
                                             modifier = Modifier.padding(start = 8.dp)
                                         )
                                     }
                                 },
-                                onClick = {
-                                    viewModel.toggleExcludedIngredient(ingredient)
-                                }
+                                onClick = { viewModel.toggleExcludedIngredient(ingredient) }
                             )
                         }
                     }
@@ -104,6 +119,20 @@ fun DishesScreen(
                     text = "Показано блюд: ${uiState.dishCount}",
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.bodyMedium
+                )
+
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = { viewModel.onSearchQueryChange(it) },
+                    label = { Text("Поиск по названию") },
+                    placeholder = { Text("Например: Гречка") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = "Поиск")
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    singleLine = true
                 )
             }
 
@@ -137,7 +166,15 @@ fun DishesScreen(
                 DishItem(
                     dish = dish,
                     onClick = { onDishClick(dish) },
-                    onDeleteClick = { dishToDelete = dish }
+                    onDeleteClick = { dishToDelete = dish },
+                    onShareClick = {
+                        val json = viewModel.exportDishToJson(dish)
+                        val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, json)
+                        }
+                        context.startActivity(android.content.Intent.createChooser(shareIntent, "Поделиться рецептом"))
+                    }
                 )
             }
         }
@@ -161,6 +198,47 @@ fun DishesScreen(
             },
             dismissButton = {
                 TextButton(onClick = { dishToDelete = null }) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
+
+    // ДИАЛОГ ИМПОРТА РЕЦЕПТА
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportDialog = false },
+            title = { Text("Импорт рецепта") },
+            text = {
+                Column {
+                    Text("Вставьте текст рецепта (JSON), которым с вами поделились:", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = importJsonText,
+                        onValueChange = { importJsonText = it },
+                        label = { Text("Код рецепта") },
+                        modifier = Modifier.fillMaxWidth().height(150.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.importDishFromJson(importJsonText) { success ->
+                            if (success) {
+                                android.widget.Toast.makeText(context, "Блюдо успешно добавлено!", android.widget.Toast.LENGTH_SHORT).show()
+                                showImportDialog = false
+                            } else {
+                                android.widget.Toast.makeText(context, "Ошибка: неверный код рецепта", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                ) {
+                    Text("Импортировать")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportDialog = false }) {
                     Text("Отмена")
                 }
             }

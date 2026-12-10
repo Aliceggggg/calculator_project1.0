@@ -6,6 +6,7 @@ import com.example.calculator_project.domain.model.Dish
 import com.example.calculator_project.domain.model.Ingredient
 import com.example.calculator_project.domain.model.MealType
 import com.example.calculator_project.domain.repository.DishRepository
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -48,17 +49,34 @@ class DishesViewModel(
         updateFilteredDishes()
     }
 
+    // Функция для изменения строки поиска
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        updateFilteredDishes() // Применяем фильтр при каждом вводе буквы
+    }
+
+    // Обновляем функцию фильтрации
     private fun updateFilteredDishes() {
         val currentState = _uiState.value
 
-        val filtered = if (currentState.excludedIngredients.isEmpty()) {
-            allDishes
-        } else {
-            allDishes.filter { dish ->
+        // Начинаем с полного списка
+        var filtered = allDishes
+
+        // Фильтруем по ингредиентам (твоя старая логика)
+        if (currentState.excludedIngredients.isNotEmpty()) {
+            filtered = filtered.filter { dish ->
                 dish.ingredients.none { it.name in currentState.excludedIngredients }
             }
         }
 
+        // Фильтруем по названию (поиск)
+        if (currentState.searchQuery.isNotBlank()) {
+            filtered = filtered.filter { dish ->
+                dish.name.contains(currentState.searchQuery.trim(), ignoreCase = true)
+            }
+        }
+
+        // Собираем уникальные ингредиенты
         val uniqueIngredients = allDishes
             .flatMap { it.ingredients }
             .map { it.name }
@@ -73,7 +91,6 @@ class DishesViewModel(
             )
         }
     }
-
     fun deleteDish(dish: Dish) {
         viewModelScope.launch {
             repository.deleteDish(dish)
@@ -191,6 +208,33 @@ class DishesViewModel(
     fun loadDefaultDishes() {
         viewModelScope.launch {
             seedDefaultDishes()
+        }
+    }
+
+    // Экспорт блюда в JSON-строку
+    fun exportDishToJson(dish: Dish): String {
+        return Gson().toJson(dish)
+    }
+
+    // Импорт блюда из JSON-строки
+    fun importDishFromJson(json: String, onResult: (Boolean) -> Unit) {
+        try {
+            val gson = Gson()
+            val importedDish = gson.fromJson(json, Dish::class.java)
+
+            if (importedDish != null && importedDish.name.isNotBlank()) {
+                viewModelScope.launch {
+                    // Сбрасываем ID в 0, чтобы база данных сама присвоила новый
+                    val dishToSave = importedDish.copy(id = 0)
+                    repository.addDish(dishToSave)
+                    onResult(true)
+                }
+            } else {
+                onResult(false)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            onResult(false)
         }
     }
 }

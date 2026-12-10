@@ -6,5 +6,6 @@ data class DishUiState(
     val dishes: List<Dish> = emptyList(), // Это отфильтрованный список для показа
     val dishCount: Int = 0,
     val allIngredients: List<String> = emptyList(), // Все доступные продукты
-    val excludedIngredients: Set<String> = emptySet() // Те, которые исключили
+    val excludedIngredients: Set<String> = emptySet(), // Те, которые исключили
+    val searchQuery: String = ""
 )

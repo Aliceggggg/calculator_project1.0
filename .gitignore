@@ -1,3 +1,4 @@
+# Встроенные папки Android Studio / IntelliJ
 *.iml
 .gradle
 /local.properties
@@ -13,3 +14,21 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Скомпилированные файлы приложения
+app/build/
+build/
+
+# Логи и временные файлы
+*.log
+*.hprof
+*.ap_
+*.dex
+
+# Файлы подписи
+*.jks
+*.keystore
+
+# Файлы сборки релизов
+*.apk
+*.aab
